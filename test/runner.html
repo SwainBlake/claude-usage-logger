@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>usage.js — tests</title>
+    <style>
+      body { font: 13px/1.6 ui-monospace, monospace; background: #1a1a19; color: #ececec; padding: 16px; }
+      .pass { color: #3d8f5b; }
+      .fail { color: #e5484d; }
+      h1 { font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <h1>usage.js — tests</h1>
+    <div id="out">running …</div>
+
+    <!--
+      Runs test/usage.test.mjs in the browser without duplicating the tests: the
+      node:test imports are stripped and test/assert are injected as shims.
+      With Node installed use: node --test test/
+      Serve locally with: python3 -m http.server 8765  (from the project root)
+    -->
+    <script type="module">
+      import * as UsageModule from "../usage.js";
+      import * as Icon from "../icon.js";
+
+      // OffscreenCanvas exists in the browser too, so drawIcon runs the exact same
+      // drawing logic here as it does in the service worker.
+      const U = { ...UsageModule, ...Icon };
+
+      const results = [];
+      const test = (name, fn) => {
+        try {
+          fn();
+          results.push(["PASS", name, ""]);
+        } catch (e) {
+          results.push(["FAIL", name, e.message]);
+        }
+      };
+      const eq = (a, b, msg) => {
+        if (!Object.is(a, b)) throw new Error(msg ?? `${JSON.stringify(a)} !== ${JSON.stringify(b)}`);
+      };
+      const assert = {
+        equal: eq,
+        strictEqual: eq,
+        deepEqual: (a, b) => eq(JSON.stringify(a), JSON.stringify(b)),
+        ok: (v, msg) => {
+          if (!v) throw new Error(msg ?? `expected truthy, got ${JSON.stringify(v)}`);
+        },
+      };
+
+      const src = await (await fetch("./usage.test.mjs")).text();
+      const body = src
+        .split("\n")
+        .filter((l) => !l.trimStart().startsWith("import "))
+        .join("\n");
+
+      const names = Object.keys(U);
+      new Function("test", "assert", ...names, body)(test, assert, ...names.map((n) => U[n]));
+
+      const failed = results.filter((r) => r[0] === "FAIL").length;
+      document.getElementById("out").innerHTML =
+        results
+          .map(
+            ([s, n, m]) =>
+              `<div class="${s.toLowerCase()}">${s} — ${n}${m ? ` :: ${m}` : ""}</div>`
+          )
+          .join("") +
+        `<p>${results.length - failed}/${results.length} passed</p>`;
+      window.__testResults = { total: results.length, failed, results };
+    </script>
+  </body>
+</html>

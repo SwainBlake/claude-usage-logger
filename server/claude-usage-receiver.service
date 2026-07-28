@@ -1,0 +1,37 @@
+[Unit]
+Description=Claude Usage Receiver
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# install.sh replaces User/Group with the invoking user. When installing by hand,
+# put the desired service user here.
+User=CHANGEME
+Group=CHANGEME
+ExecStart=/usr/bin/python3 /opt/claude-usage/usage_receiver.py serve
+Environment=CLAUDE_USAGE_DIR=/var/lib/claude-usage
+Environment=CLAUDE_USAGE_PORT=8787
+Environment=CLAUDE_USAGE_BIND=0.0.0.0
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# The service accepts data from the LAN — keep its privileges as tight as possible.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+ReadWritePaths=/var/lib/claude-usage
+
+[Install]
+WantedBy=multi-user.target

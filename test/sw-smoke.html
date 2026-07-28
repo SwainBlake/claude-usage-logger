@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>sw.js — smoke test</title>
+    <style>
+      body { font: 13px/1.6 ui-monospace, monospace; background: #1a1a19; color: #ececec; padding: 16px; }
+      .pass { color: #3d8f5b; }
+      .fail { color: #e5484d; }
+      h1 { font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <h1>sw.js — smoke test</h1>
+    <div id="out">running …</div>
+
+    <!--
+      Loads the real sw.js in page context against a fake chrome object. Checks the
+      wiring: message handlers, alarm cadence, direct fetch with fallback to a
+      content script, badge/icon updates, notifications, persistence.
+      Complements test/runner.html, which covers the pure logic.
+    -->
+    <script type="module">
+      const results = [];
+      const check = (name, cond, detail = "") =>
+        results.push([cond ? "PASS" : "FAIL", name, cond ? "" : String(detail)]);
+
+      // ------------------------------------------------------------- Fakes
+      const calls = { badge: [], icon: [], title: [], notifications: [], tabMsgs: [] };
+      const storage = {};
+      let alarmHandler = null;
+      let messageHandler = null;
+      let fetchPlan = [];
+
+      const listener = (store) => ({ addListener: (fn) => (store.fn = fn) });
+      const startup = {}, installed = {};
+
+      globalThis.chrome = {
+        runtime: {
+          onMessage: { addListener: (fn) => (messageHandler = fn) },
+          onStartup: listener(startup),
+          onInstalled: listener(installed),
+          getURL: (p) => p,
+        },
+        alarms: {
+          get: async () => undefined,
+          create: (name, opts) => calls.alarm = { name, opts },
+          onAlarm: { addListener: (fn) => (alarmHandler = fn) },
+        },
+        action: {
+          setBadgeText: async (o) => calls.badge.push(o.text),
+          setBadgeBackgroundColor: async (o) => calls.badgeColor = o.color,
+          setBadgeTextColor: async () => {},
+          setIcon: async (o) => calls.icon.push(o),
+          setTitle: async (o) => calls.title.push(o.title),
+        },
+        storage: {
+          local: {
+            get: async (keys) => {
+              const k = Array.isArray(keys) ? keys : [keys];
+              return Object.fromEntries(k.filter((x) => x in storage).map((x) => [x, storage[x]]));
+            },
+            set: async (obj) => Object.assign(storage, obj),
+            remove: async (k) => delete storage[k],
+          },
+        },
+        notifications: { create: (id, opts) => calls.notifications.push(opts.title) },
+        tabs: {
+          query: async () => calls.tabs ?? [],
+          sendMessage: async (id, msg) => {
+            calls.tabMsgs.push([id, msg.type]);
+            if (calls.tabFails) throw new Error("no content script");
+            return { ok: true };
+          },
+        },
+      };
+
+      const realFetch = globalThis.fetch;
+      globalThis.fetch = async (url, opts) => {
+        const plan = fetchPlan.shift();
+        if (!plan) throw new Error(`unexpected fetch: ${url}`);
+        calls.lastFetch = String(url);
+        if (plan.throw) throw new Error(plan.throw);
+        return {
+          ok: plan.status < 400,
+          status: plan.status,
+          json: async () => plan.body,
+          text: async () => JSON.stringify(plan.body),
+        };
+      };
+
+      // Real API response, trimmed to the relevant buckets. Note the sub-second
+      // jitter in resets_at — that is what broke block detection once.
+      const USAGE = {
+        limits: [
+          { kind: "session", group: "session", percent: 42, severity: "normal",
+            resets_at: "2026-07-29T04:00:00.412993+00:00", scope: null, is_active: false },
+          { kind: "weekly_all", group: "weekly", percent: 91, severity: "normal",
+            resets_at: "2026-07-31T17:00:00.887214+00:00", scope: null, is_active: true },
+        ],
+      };
+      const ORGS = [{ uuid: "org-uuid-1", capabilities: ["chat", "claude_max"] }];
+
+      // ------------------------------------------------------------- Run
+      const db = await import("../db.js");
+      // Both stores: the meta store keeps which thresholds already fired, so a
+      // leftover entry from an earlier run would suppress the notification check.
+      await db.clearSamples();
+      await db.clearMeta();
+
+      await import("../sw.js");
+
+      check("registers a message handler", typeof messageHandler === "function");
+      check("registers an alarm handler", typeof alarmHandler === "function");
+      check("creates the poll alarm", calls.alarm?.name === "poll", calls.alarm);
+      check("alarm period is 5 minutes", calls.alarm?.opts?.periodInMinutes === 5, calls.alarm);
+
+      const send = (msg) =>
+        new Promise((resolve) => {
+          const kept = messageHandler(msg, {}, resolve);
+          if (!kept) resolve(undefined);
+        });
+
+      // 1) Sample coming from the content script
+      await send({ type: "usage-sample", ts: Date.now(), data: USAGE, orgId: "org-uuid-1" });
+      const stored = await db.getLastSample();
+      check("stores the sample", stored?.session?.percent === 42, stored);
+      check("snaps resets_at to the minute", stored?.session?.resetsAt % 60000 === 0,
+        stored?.session?.resetsAt);
+      check("picks up the orgId", storage.orgId === "org-uuid-1", storage);
+      check("badge shows the 5-hour limit", calls.badge.at(-1) === "42%", calls.badge);
+      check("badge is orange", calls.badgeColor === "#d97757", calls.badgeColor);
+      check("draws the icon (16 + 32)",
+        calls.icon.at(-1)?.imageData?.[16] && calls.icon.at(-1)?.imageData?.[32]);
+      check("tooltip names both values",
+        /5h: 42%/.test(calls.title.at(-1)) && /week: 91%/.test(calls.title.at(-1)),
+        calls.title.at(-1));
+      check("notifies at 91% weekly",
+        calls.notifications.some((t) => /weekly limit/.test(t)), calls.notifications);
+
+      // A second sample in the same window must not notify again, even though the
+      // API reports a slightly different resets_at.
+      calls.notifications.length = 0;
+      const JITTERED = JSON.parse(JSON.stringify(USAGE));
+      JITTERED.limits[1].resets_at = "2026-07-31T17:00:01.331002+00:00";
+      await send({ type: "usage-sample", ts: Date.now() + 60_000, data: JITTERED });
+      check("does not re-notify within the same window",
+        calls.notifications.length === 0, calls.notifications);
+
+      // 2) Alarm with the direct fetch allowed -> mode "serviceworker"
+      await db.clearSamples();
+      await db.setMeta("pollMode", null);
+      fetchPlan = [{ status: 200, body: USAGE }]; // orgId is already known
+      await alarmHandler({ name: "poll" });
+      await new Promise((r) => setTimeout(r, 150));
+      check("direct fetch uses the usage URL",
+        /organizations\/org-uuid-1\/usage/.test(calls.lastFetch), calls.lastFetch);
+      check("mode is serviceworker", (await db.getMeta("pollMode")) === "serviceworker",
+        await db.getMeta("pollMode"));
+      check("stores the directly fetched sample",
+        (await db.getLastSample())?.weekly?.percent === 91);
+
+      // 3) Direct fetch refused -> falls back to a content script
+      calls.tabs = [{ id: 7 }];
+      calls.tabMsgs.length = 0;
+      fetchPlan = [{ status: 401, body: {} }, { status: 401, body: {} }];
+      await alarmHandler({ name: "poll" });
+      await new Promise((r) => setTimeout(r, 150));
+      check("fallback talks to the tab",
+        calls.tabMsgs.some(([id, type]) => id === 7 && type === "poll-now"), calls.tabMsgs);
+      check("mode is tab", (await db.getMeta("pollMode")) === "tab", await db.getMeta("pollMode"));
+
+      // 4) Neither direct nor tab
+      calls.tabs = [];
+      fetchPlan = [{ status: 401, body: {} }, { status: 401, body: {} }];
+      await alarmHandler({ name: "poll" });
+      await new Promise((r) => setTimeout(r, 150));
+      check("mode is none without any source", (await db.getMeta("pollMode")) === "none",
+        await db.getMeta("pollMode"));
+
+      // 5) Forwarding disabled: push-now reports "skipped"
+      const push = await send({ type: "push-now" });
+      check("push without configuration is skipped", push?.skipped === true, push);
+
+      await db.clearSamples();
+      await db.clearMeta();
+      globalThis.fetch = realFetch;
+
+      const failed = results.filter((r) => r[0] === "FAIL").length;
+      document.getElementById("out").innerHTML =
+        results.map(([s, n, m]) =>
+          `<div class="${s.toLowerCase()}">${s} — ${n}${m ? ` :: ${m}` : ""}</div>`).join("") +
+        `<p>${results.length - failed}/${results.length} passed</p>`;
+      window.__testResults = { total: results.length, failed };
+    </script>
+  </body>
+</html>

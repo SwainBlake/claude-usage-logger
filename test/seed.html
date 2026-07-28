@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Seed</title>
+    <style>
+      body { font: 13px ui-monospace, monospace; background: #1a1a19; color: #ececec; padding: 16px; }
+    </style>
+  </head>
+  <body>
+    <div id="out">…</div>
+
+    <!--
+      Development only: fills the same IndexedDB the popup reads with synthetic
+      samples, so popup.html can be checked without a real recording.
+      Not part of the extension's behaviour.
+
+      Query params: ?mode=tab|serviceworker|none  sets the displayed fetch mode.
+    -->
+    <script type="module">
+      import { addSample, clearSamples, countSamples, setMeta } from "../db.js";
+
+      const HOUR = 3600e3;
+      const now = Date.now();
+      const SESSION_LEN = 5 * HOUR;
+
+      await clearSamples();
+
+      // Three days of history, one sample every 5 minutes.
+      const start = now - 3 * 24 * HOUR;
+      const weeklyReset = now + 2 * HOUR + 26 * HOUR;
+      let weekly = 8;
+
+      // The real API jitters resets_at by up to a second on every call. Reproduce
+      // that here so the seeded data exercises the same path as production.
+      const jitter = () => Math.floor(Math.random() * 1200) - 600;
+
+      for (let t = start; t <= now; t += 5 * 60e3) {
+        const d = new Date(t);
+        const h = d.getHours();
+        // Busy during the day, quiet at night.
+        const active = h >= 9 && h <= 23;
+        if (active && Math.random() < 0.5) weekly += Math.random() * 0.35;
+        weekly = Math.min(weekly, 99);
+
+        // Session windows: fixed 5h blocks from the start of the recording.
+        const blockIdx = Math.floor((t - start) / SESSION_LEN);
+        const resetsAt = start + (blockIdx + 1) * SESSION_LEN;
+        const into = (t - (start + blockIdx * SESSION_LEN)) / SESSION_LEN;
+        const session = active ? Math.min(97, into * (30 + (blockIdx % 4) * 22)) : 0;
+
+        await addSample({
+          ts: t,
+          session: { percent: Math.round(session), resetsAt: resetsAt + jitter(),
+                     severity: "normal", isActive: false },
+          weekly: { percent: Math.round(weekly), resetsAt: weeklyReset + jitter(),
+                    severity: "normal", isActive: true },
+          scoped: [{ model: "Fable", percent: 0, resetsAt: null }],
+        });
+      }
+
+      await setMeta("pollMode", new URLSearchParams(location.search).get("mode") ?? "serviceworker");
+
+      document.getElementById("out").textContent =
+        `${await countSamples()} samples written (with jitter). -> open /popup.html`;
+    </script>
+  </body>
+</html>

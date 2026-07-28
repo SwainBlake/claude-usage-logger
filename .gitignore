@@ -1,0 +1,12 @@
+# Internal working document with infrastructure details (hostnames, ids, paths).
+# Stays local on purpose — see README, "Publishing" section.
+HANDSHAKE.md
+
+# Recorded data and secrets, in case someone tests locally
+*.jsonl
+token
+
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
