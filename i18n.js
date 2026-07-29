@@ -36,6 +36,7 @@ export const LANGS = [
 
 const M = {
   en: {
+    "hdr.settings": "Settings",
     "srv.on": "Server: on", "srv.off": "Server: off", "srv.unset": "Server: not set up",
     "o.source": "Device name", "o.sourcePh": "e.g. laptop-lukas", "o.sourceHint": "Identifies this browser on the server. Without it, two machines mix into one series.",
     "app.title": "Claude Usage",
@@ -126,6 +127,7 @@ const M = {
   },
 
   de: {
+    "hdr.settings": "Einstellungen",
     "srv.on": "Server: an", "srv.off": "Server: aus", "srv.unset": "Server: nicht eingerichtet",
     "o.source": "Gerätename", "o.sourcePh": "z. B. laptop-lukas", "o.sourceHint": "Kennzeichnet diesen Browser auf dem Server. Ohne ihn vermischen sich zwei Rechner zu einer Reihe.",
     "app.title": "Claude Usage", "hdr.modeTip": "Woher die Daten kommen", "hdr.refresh": "Jetzt aktualisieren",
@@ -170,6 +172,7 @@ const M = {
   },
 
   fr: {
+    "hdr.settings": "Paramètres",
     "srv.on": "Serveur : activé", "srv.off": "Serveur : désactivé", "srv.unset": "Serveur : non configuré",
     "o.source": "Nom de l'appareil", "o.sourcePh": "ex. laptop-lukas", "o.sourceHint": "Identifie ce navigateur sur le serveur. Sans lui, deux machines se mélangent en une seule série.",
     "app.title": "Claude Usage", "hdr.modeTip": "Origine des données", "hdr.refresh": "Actualiser",
@@ -215,6 +218,7 @@ const M = {
   },
 
   es: {
+    "hdr.settings": "Ajustes",
     "srv.on": "Servidor: activo", "srv.off": "Servidor: inactivo", "srv.unset": "Servidor: sin configurar",
     "o.source": "Nombre del dispositivo", "o.sourcePh": "p. ej. laptop-lukas", "o.sourceHint": "Identifica este navegador en el servidor. Sin él, dos equipos se mezclan en una sola serie.",
     "app.title": "Claude Usage", "hdr.modeTip": "De dónde vienen los datos", "hdr.refresh": "Actualizar ahora",
@@ -260,6 +264,7 @@ const M = {
   },
 
   pt: {
+    "hdr.settings": "Definições",
     "srv.on": "Servidor: ligado", "srv.off": "Servidor: desligado", "srv.unset": "Servidor: não configurado",
     "o.source": "Nome do dispositivo", "o.sourcePh": "p. ex. laptop-lukas", "o.sourceHint": "Identifica este navegador no servidor. Sem ele, duas máquinas misturam-se numa só série.",
     "app.title": "Claude Usage", "hdr.modeTip": "De onde vêm os dados", "hdr.refresh": "Atualizar agora",
@@ -305,6 +310,7 @@ const M = {
   },
 
   it: {
+    "hdr.settings": "Impostazioni",
     "srv.on": "Server: attivo", "srv.off": "Server: disattivo", "srv.unset": "Server: non configurato",
     "o.source": "Nome dispositivo", "o.sourcePh": "es. laptop-lukas", "o.sourceHint": "Identifica questo browser sul server. Senza, due macchine si mescolano in un'unica serie.",
     "app.title": "Claude Usage", "hdr.modeTip": "Da dove arrivano i dati", "hdr.refresh": "Aggiorna ora",
@@ -350,6 +356,7 @@ const M = {
   },
 
   nl: {
+    "hdr.settings": "Instellingen",
     "srv.on": "Server: aan", "srv.off": "Server: uit", "srv.unset": "Server: niet ingesteld",
     "o.source": "Apparaatnaam", "o.sourcePh": "bijv. laptop-lukas", "o.sourceHint": "Identificeert deze browser op de server. Zonder naam lopen twee machines door elkaar in één reeks.",
     "app.title": "Claude Usage", "hdr.modeTip": "Waar de gegevens vandaan komen", "hdr.refresh": "Nu vernieuwen",
@@ -395,6 +402,7 @@ const M = {
   },
 
   pl: {
+    "hdr.settings": "Ustawienia",
     "srv.on": "Serwer: wł.", "srv.off": "Serwer: wył.", "srv.unset": "Serwer: nieskonfigurowany",
     "o.source": "Nazwa urządzenia", "o.sourcePh": "np. laptop-lukas", "o.sourceHint": "Identyfikuje tę przeglądarkę na serwerze. Bez niej dwa komputery mieszają się w jeden szereg.",
     "app.title": "Claude Usage", "hdr.modeTip": "Skąd pochodzą dane", "hdr.refresh": "Odśwież teraz",
@@ -440,6 +448,7 @@ const M = {
   },
 
   cs: {
+    "hdr.settings": "Nastavení",
     "srv.on": "Server: zapnuto", "srv.off": "Server: vypnuto", "srv.unset": "Server: nenastaveno",
     "o.source": "Název zařízení", "o.sourcePh": "např. laptop-lukas", "o.sourceHint": "Označuje tento prohlížeč na serveru. Bez něj se dva počítače smíchají do jedné řady.",
     "app.title": "Claude Usage", "hdr.modeTip": "Odkud data pocházejí", "hdr.refresh": "Obnovit",
@@ -485,6 +494,7 @@ const M = {
   },
 
   sv: {
+    "hdr.settings": "Inställningar",
     "srv.on": "Server: på", "srv.off": "Server: av", "srv.unset": "Server: inte konfigurerad",
     "o.source": "Enhetsnamn", "o.sourcePh": "t.ex. laptop-lukas", "o.sourceHint": "Identifierar denna webbläsare på servern. Utan namn blandas två datorer till en serie.",
     "app.title": "Claude Usage", "hdr.modeTip": "Var data kommer ifrån", "hdr.refresh": "Uppdatera nu",
@@ -530,6 +540,7 @@ const M = {
   },
 
   da: {
+    "hdr.settings": "Indstillinger",
     "srv.on": "Server: til", "srv.off": "Server: fra", "srv.unset": "Server: ikke opsat",
     "o.source": "Enhedsnavn", "o.sourcePh": "f.eks. laptop-lukas", "o.sourceHint": "Identificerer denne browser på serveren. Uden navn blandes to maskiner til én serie.",
     "app.title": "Claude Usage", "hdr.modeTip": "Hvor dataene kommer fra", "hdr.refresh": "Opdater nu",
@@ -575,6 +586,7 @@ const M = {
   },
 
   fi: {
+    "hdr.settings": "Asetukset",
     "srv.on": "Palvelin: päällä", "srv.off": "Palvelin: pois", "srv.unset": "Palvelin: ei määritetty",
     "o.source": "Laitteen nimi", "o.sourcePh": "esim. laptop-lukas", "o.sourceHint": "Tunnistaa tämän selaimen palvelimella. Ilman sitä kaksi konetta sekoittuvat yhdeksi sarjaksi.",
     "app.title": "Claude Usage", "hdr.modeTip": "Mistä tiedot tulevat", "hdr.refresh": "Päivitä nyt",
@@ -620,6 +632,7 @@ const M = {
   },
 
   tr: {
+    "hdr.settings": "Ayarlar",
     "srv.on": "Sunucu: açık", "srv.off": "Sunucu: kapalı", "srv.unset": "Sunucu: kurulmadı",
     "o.source": "Cihaz adı", "o.sourcePh": "ör. laptop-lukas", "o.sourceHint": "Bu tarayıcıyı sunucuda tanımlar. Olmadan iki makine tek bir seriye karışır.",
     "app.title": "Claude Usage", "hdr.modeTip": "Verilerin kaynağı", "hdr.refresh": "Şimdi yenile",
@@ -665,6 +678,7 @@ const M = {
   },
 
   el: {
+    "hdr.settings": "Ρυθμίσεις",
     "srv.on": "Διακομιστής: ενεργός", "srv.off": "Διακομιστής: ανενεργός", "srv.unset": "Διακομιστής: μη ρυθμισμένος",
     "o.source": "Όνομα συσκευής", "o.sourcePh": "π.χ. laptop-lukas", "o.sourceHint": "Ταυτοποιεί αυτό το πρόγραμμα περιήγησης στον διακομιστή. Χωρίς αυτό, δύο μηχανήματα ανακατεύονται σε μία σειρά.",
     "app.title": "Claude Usage", "hdr.modeTip": "Από πού προέρχονται τα δεδομένα", "hdr.refresh": "Ανανέωση τώρα",
@@ -710,6 +724,7 @@ const M = {
   },
 
   ru: {
+    "hdr.settings": "Настройки",
     "srv.on": "Сервер: вкл.", "srv.off": "Сервер: выкл.", "srv.unset": "Сервер: не настроен",
     "o.source": "Имя устройства", "o.sourcePh": "напр. laptop-lukas", "o.sourceHint": "Идентифицирует этот браузер на сервере. Без него два компьютера смешиваются в один ряд.",
     "app.title": "Claude Usage", "hdr.modeTip": "Откуда берутся данные", "hdr.refresh": "Обновить сейчас",
@@ -755,6 +770,7 @@ const M = {
   },
 
   uk: {
+    "hdr.settings": "Налаштування",
     "srv.on": "Сервер: увімк.", "srv.off": "Сервер: вимк.", "srv.unset": "Сервер: не налаштовано",
     "o.source": "Назва пристрою", "o.sourcePh": "напр. laptop-lukas", "o.sourceHint": "Ідентифікує цей браузер на сервері. Без неї два комп'ютери змішуються в один ряд.",
     "app.title": "Claude Usage", "hdr.modeTip": "Звідки надходять дані", "hdr.refresh": "Оновити зараз",
@@ -800,6 +816,7 @@ const M = {
   },
 
   ja: {
+    "hdr.settings": "設定",
     "srv.on": "サーバー：オン", "srv.off": "サーバー：オフ", "srv.unset": "サーバー：未設定",
     "o.source": "デバイス名", "o.sourcePh": "例：laptop-lukas", "o.sourceHint": "このブラウザーをサーバー上で識別します。設定しないと 2 台の記録が 1 本に混ざります。",
     "app.title": "Claude Usage", "hdr.modeTip": "データの取得元", "hdr.refresh": "今すぐ更新",
@@ -845,6 +862,7 @@ const M = {
   },
 
   ko: {
+    "hdr.settings": "설정",
     "srv.on": "서버: 켜짐", "srv.off": "서버: 꺼짐", "srv.unset": "서버: 미설정",
     "o.source": "장치 이름", "o.sourcePh": "예: laptop-lukas", "o.sourceHint": "서버에서 이 브라우저를 식별합니다. 없으면 두 대의 기록이 한 계열로 섞입니다.",
     "app.title": "Claude Usage", "hdr.modeTip": "데이터 출처", "hdr.refresh": "지금 새로고침",
@@ -890,6 +908,7 @@ const M = {
   },
 
   zh: {
+    "hdr.settings": "设置",
     "srv.on": "服务器：开", "srv.off": "服务器：关", "srv.unset": "服务器：未配置",
     "o.source": "设备名称", "o.sourcePh": "例如 laptop-lukas", "o.sourceHint": "在服务器上标识此浏览器。不设置时两台机器的记录会混成一条序列。",
     "app.title": "Claude Usage", "hdr.modeTip": "数据来源", "hdr.refresh": "立即刷新",
@@ -935,6 +954,7 @@ const M = {
   },
 
   ar: {
+    "hdr.settings": "الإعدادات",
     "srv.on": "الخادم: مُفعّل", "srv.off": "الخادم: متوقف", "srv.unset": "الخادم: غير مُهيأ",
     "o.source": "اسم الجهاز", "o.sourcePh": "مثل laptop-lukas", "o.sourceHint": "يعرّف هذا المتصفح على الخادم. بدونه يختلط جهازان في سلسلة واحدة.",
     "app.title": "Claude Usage", "hdr.modeTip": "مصدر البيانات", "hdr.refresh": "تحديث الآن",

@@ -373,6 +373,10 @@ document.getElementById("wipe").addEventListener("click", async () => {
   await render();
 });
 
+document.getElementById("settings").addEventListener("click", () => {
+  if (hasChrome) chrome.runtime.openOptionsPage();
+});
+
 document.getElementById("server").addEventListener("click", async () => {
   const el = document.getElementById("server");
   if (el.dataset.configured !== "true") {
@@ -403,5 +407,12 @@ if (hasChrome) {
     }
   });
 }
+
+// Redrawing on the broadcast alone is not enough: between two samples lie five
+// minutes, and the countdowns ("resets in 2h 59m") would sit still the whole
+// time, which reads as a frozen popup. A short tick keeps them honest and also
+// covers the case where the message never arrives.
+const LIVE_TICK_MS = 20_000;
+setInterval(render, LIVE_TICK_MS);
 
 initLang().then(render);

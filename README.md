@@ -72,8 +72,13 @@ used because it follows the browser and cannot be overridden by the user. Arabic
 renders right-to-left. Tests fail if any language is missing a key or drops a
 `{placeholder}`.
 
-**Live popup:** while the popup is open, a newly stored sample redraws it immediately —
-the worker broadcasts each sample and the popup listens.
+**Live popup:** the popup redraws when a new sample is stored (the worker broadcasts
+each one) and additionally on a 20-second tick, so the reset countdowns keep moving.
+Without the tick the popup looks frozen between samples, because five minutes pass
+between them. The options page refreshes its send status the same way.
+
+**Settings** live behind the gear icon in the popup header — language and forwarding
+both. The chip in the footer only toggles forwarding on and off.
 
 **Toolbar display:** the icon shows two bars — the 5-hour limit on top in orange, the
 weekly limit below it, colored green/amber/red by utilization. Both sit in the upper half

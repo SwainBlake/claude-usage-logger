@@ -119,6 +119,15 @@ $("resend").addEventListener("click", async () => {
   await showStatus();
 });
 
+// The status line used to freeze at whatever it said when the page was opened,
+// which makes a perfectly healthy 5-minute cadence look like it stopped.
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === "sample-added") showStatus();
+});
+
+// Same reason as in the popup: without a tick the line looks stuck between sends.
+setInterval(showStatus, 20_000);
+
 initLang().then(() => {
   fillLanguages();
   applyDom();
