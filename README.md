@@ -253,6 +253,7 @@ locally. The endpoint is configured at runtime in the extension options, not in 
 | `server/install.sh` | install as a systemd service (system or --user) |
 | `server/test_receiver.py` | integration test against the real service |
 | `docs/claude-code.md` | guide for Claude Code sessions consuming the data |
+| `docs/session-prompt.md` | ready-made context block for sessions that plan around the limits |
 | `test/` | unit tests, browser runner, seed page, service worker smoke test |
 
 ## License
