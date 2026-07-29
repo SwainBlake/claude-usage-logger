@@ -301,3 +301,19 @@ button.ghost.danger:hover {
   color: var(--bad);
   border-color: var(--bad);
 }
+
+/* Forwarding switch in the popup footer — lets the server be turned off
+   without opening the options page. */
+button.ghost.srv.on {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+button.ghost.srv.off {
+  color: var(--dim);
+}
+
+button.ghost.srv.unset {
+  color: var(--dim);
+  border-style: dashed;
+}

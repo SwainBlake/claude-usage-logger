@@ -1,6 +1,7 @@
 import { addSample, getLastSample, getSamples, getMeta, setMeta } from "./db.js";
 import { normalize, selectPending, snapWindow } from "./usage.js";
 import { drawIcon, SESSION_ORANGE } from "./icon.js";
+import { initLang, getLang, t as tr } from "./i18n.js";
 
 const MIN_SAMPLE_GAP_MS = 30 * 1000;
 const POLL_ALARM = "poll";
@@ -31,8 +32,8 @@ async function updateBadge(sample) {
 
   await chrome.action.setTitle({
     title: sample
-      ? `Claude Usage — 5h: ${Math.round(s)}% · week: ${Math.round(w)}%`
-      : "Claude Usage — no data yet",
+      ? tr("tip.both", { s: Math.round(s), w: Math.round(w) })
+      : tr("tip.none"),
   });
 }
 
@@ -56,18 +57,18 @@ async function maybeNotify(kind, entry, label) {
 
   const highest = Math.max(...due);
   const resets = entry.resetsAt
-    ? new Date(entry.resetsAt).toLocaleString(undefined, {
+    ? new Date(entry.resetsAt).toLocaleString(getLang(), {
         weekday: "short",
         hour: "2-digit",
         minute: "2-digit",
       })
-    : "unknown";
+    : tr("nf.unknown");
 
   chrome.notifications.create(`${key}:${highest}`, {
     type: "basic",
     iconUrl: chrome.runtime.getURL("icons/128.png"),
-    title: `${label}: ${Math.round(entry.percent)}% used`,
-    message: `Crossed the ${highest}% threshold. Resets: ${resets}.`,
+    title: tr("nf.title", { label, p: Math.round(entry.percent) }),
+    message: tr("nf.body", { t: highest, r: resets }),
   });
 
   await setMeta(`notified:${key}`, [...state, ...due]);
@@ -144,8 +145,11 @@ async function handleSample(msg) {
 
   await addSample(sample);
   await updateBadge(sample);
-  await maybeNotify("session", sample.session, "Claude session limit");
-  await maybeNotify("weekly", sample.weekly, "Claude weekly limit");
+
+  // Tell an open popup to redraw. Fails harmlessly when no popup is listening.
+  chrome.runtime.sendMessage({ type: "sample-added", ts: sample.ts }).catch(() => {});
+  await maybeNotify("session", sample.session, tr("nf.session"));
+  await maybeNotify("weekly", sample.weekly, tr("nf.weekly"));
   await pushPending();
 }
 
@@ -159,6 +163,7 @@ async function remoteConfig() {
     "remoteEnabled",
     "remoteEndpoint",
     "remoteToken",
+    "remoteSource",
   ]);
   if (!cfg.remoteEnabled || !cfg.remoteEndpoint || !cfg.remoteToken) return null;
   return cfg;
@@ -184,7 +189,11 @@ async function pushPending() {
       const res = await fetch(cfg.remoteEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Auth-Token": cfg.remoteToken },
-        body: JSON.stringify(batch),
+        // The receiver keeps one series per source — without it two browsers
+        // would interleave into a single, meaningless timeline.
+        body: JSON.stringify(
+          cfg.remoteSource ? batch.map((s) => ({ ...s, source: cfg.remoteSource })) : batch
+        ),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const info = await res.json().catch(() => ({}));
@@ -271,5 +280,7 @@ chrome.alarms.onAlarm.addListener((a) => {
     .then(pushPending); // catch up on samples left over while the server was down
 });
 
-ensureAlarm();
-restoreBadge();
+initLang().then(() => {
+  ensureAlarm();
+  restoreBadge();
+});

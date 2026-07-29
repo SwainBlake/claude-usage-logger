@@ -52,8 +52,8 @@ def request(url, method="GET", body=None, token=None):
         return e.code, json.loads(e.read() or b"{}")
 
 
-def sample(ts, session_pct, weekly_pct):
-    return {
+def sample(ts, session_pct, weekly_pct, source=None):
+    s = {
         "ts": ts,
         "session": {"percent": session_pct, "resetsAt": 1785300000000,
                     "severity": "normal", "isActive": False},
@@ -61,6 +61,9 @@ def sample(ts, session_pct, weekly_pct):
                    "severity": "normal", "isActive": True},
         "scoped": [{"model": "Fable", "percent": 0, "resetsAt": None}],
     }
+    if source:
+        s["source"] = source
+    return s
 
 
 def main():
@@ -124,6 +127,42 @@ def main():
         code, body = request(base + "/samples?limit=2", token=token)
         check("samples?limit caps the result", len(body) == 2, len(body))
 
+        # --- separation by source ------------------------------------------
+        mine = [sample(base_ts + i * 300_000, 5, 40, source="laptop-a") for i in range(3)]
+        theirs = [sample(base_ts + i * 300_000, 90, 95, source="laptop-b") for i in range(3)]
+        code, body = request(base + "/ingest", "POST", mine + theirs, token=token)
+        check("samples from two sources are all accepted", body["accepted"] == 6, body)
+        check("counts are reported per source",
+              body["sources"].get("laptop-a") == 3 and body["sources"].get("laptop-b") == 3,
+              body.get("sources"))
+        check("colliding timestamps across sources are not dropped",
+              body["duplicates"] == 0, body)
+
+        for src, pct in (("laptop-a", 5), ("laptop-b", 90)):
+            code, body = request(base + f"/latest?source={src}", token=token)
+            check(f"latest is per source ({src})", body["session"]["percent"] == pct, body)
+
+        code, body = request(base + "/sources", token=token)
+        check("sources are listed", set(body) >= {"default", "laptop-a", "laptop-b"}, body)
+
+        check("each source has its own file",
+              os.path.exists(os.path.join(tmp, "usage-laptop-a.jsonl"))
+              and os.path.exists(os.path.join(tmp, "usage-laptop-b.jsonl")),
+              sorted(os.listdir(tmp)))
+
+        code, body = request(base + "/ingest", "POST",
+                             [sample(base_ts, 1, 1, source="../../etc/passwd")], token=token)
+        check("a hostile source name cannot escape the data directory",
+              body["accepted"] == 1
+              and not os.path.exists("/tmp/passwd.jsonl")
+              and all(f.startswith("usage") or f == "token" for f in os.listdir(tmp)),
+              sorted(os.listdir(tmp)))
+
+        out = subprocess.run([sys.executable, SCRIPT, "report", "laptop-b"], env=env,
+                             capture_output=True, text=True).stdout
+        check("report can single out one source",
+              "[laptop-b]" in out and "[laptop-a]" not in out, out[:200])
+
         lines = open(os.path.join(tmp, "usage.jsonl")).read().strip().split("\n")
         check("JSONL holds exactly the accepted samples", len(lines) == 6, len(lines))
         check("every JSONL line is valid JSON",
@@ -147,6 +186,8 @@ def main():
                              capture_output=True, text=True).stdout
         check("report names session and week",
               "Session (5h)" in out and "Week (all models)" in out, out[:200])
+        check("report covers every source",
+              "[laptop-a]" in out and "[laptop-b]" in out and "[default]" in out, out[:400])
         check("report shows current values", "current" in out, out[:200])
     finally:
         proc.terminate()

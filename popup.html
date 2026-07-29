@@ -7,20 +7,20 @@
   </head>
   <body>
     <header>
-      <h1>Claude Usage</h1>
-      <span id="mode" title="Where the data comes from"></span>
-      <button id="refresh" class="ghost" title="Refresh now">↻</button>
+      <h1 data-i18n="app.title">Claude Usage</h1>
+      <span id="mode" data-i18n-title="hdr.modeTip"></span>
+      <button id="refresh" class="ghost" data-i18n-title="hdr.refresh">↻</button>
     </header>
 
     <div id="empty" class="empty hidden">
-      No data yet.<br />
-      Sign in to <b>claude.ai</b> — recording starts within 5 minutes.
+      <span data-i18n="empty.1"></span><br />
+      <span data-i18n="empty.2"></span>
     </div>
 
     <main id="content" class="hidden">
       <section class="headline" id="headline">
         <div class="hl-top">
-          <span class="hl-label">5-hour limit</span>
+          <span class="hl-label" data-i18n="card.session"></span>
           <span class="hl-reset" id="hl-reset">–</span>
         </div>
         <div class="hl-value" id="hl-value">–</div>
@@ -31,7 +31,7 @@
       <section class="cards">
         <article class="card" id="card-weekly">
           <div class="card-head">
-            <span class="label">Week (all models)</span>
+            <span class="label" data-i18n="card.weekly"></span>
             <span class="pct" data-pct>–</span>
           </div>
           <div class="bar"><div class="bar-fill" data-bar></div></div>
@@ -44,35 +44,36 @@
       </section>
 
       <section class="chart-block">
-        <h2>Current session</h2>
+        <h2 data-i18n="chart.session"></h2>
         <canvas id="chart-session" height="120"></canvas>
       </section>
 
       <section class="chart-block">
-        <h2>Current week</h2>
+        <h2><span data-i18n="chart.weekly"></span></h2>
         <canvas id="chart-weekly" height="120"></canvas>
       </section>
 
       <section class="chart-block">
-        <h2>Usage by time of day <small>(weekly share per hour, all time)</small></h2>
+        <h2><span data-i18n="chart.hours"></span> <small data-i18n="chart.hoursSub"></small></h2>
         <canvas id="chart-hours" height="100"></canvas>
       </section>
 
       <section>
-        <h2>Statistics</h2>
+        <h2 data-i18n="sec.stats"></h2>
         <table class="stats" id="stats"></table>
       </section>
 
       <section>
-        <h2>Session history</h2>
+        <h2 data-i18n="sec.history"></h2>
         <table class="hist" id="history"></table>
       </section>
 
       <footer>
+        <button id="server" class="ghost srv"></button>
         <span id="info"></span>
         <span class="spacer"></span>
-        <button id="export" class="ghost">CSV</button>
-        <button id="wipe" class="ghost danger">Delete</button>
+        <button id="export" class="ghost" data-i18n="btn.csv"></button>
+        <button id="wipe" class="ghost danger" data-i18n="btn.delete"></button>
       </footer>
     </main>
 

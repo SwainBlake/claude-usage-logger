@@ -1,3 +1,5 @@
+import { initLang, applyDom, setLang, getLang, t, LANGS } from "./i18n.js";
+
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status");
 
@@ -6,7 +8,7 @@ function say(text, kind = "") {
   statusEl.className = kind;
 }
 
-const fmtTime = (t) => new Date(t).toLocaleString();
+const fmtTime = (x) => new Date(x).toLocaleString();
 
 /** Request the host permission for the endpoint (only from a user gesture). */
 async function ensurePermission(endpoint) {
@@ -14,11 +16,19 @@ async function ensurePermission(endpoint) {
   try {
     origin = new URL(endpoint).origin + "/*";
   } catch {
-    throw new Error("Endpoint is not a valid URL.");
+    throw new Error(t("st.badUrl"));
   }
   if (await chrome.permissions.contains({ origins: [origin] })) return;
   const granted = await chrome.permissions.request({ origins: [origin] });
-  if (!granted) throw new Error(`Access to ${origin} was not granted.`);
+  if (!granted) throw new Error(t("st.noPerm", { o: origin }));
+}
+
+function fillLanguages() {
+  const sel = $("lang");
+  sel.innerHTML = LANGS.map(
+    ([code, name]) => `<option value="${code}">${name}</option>`
+  ).join("");
+  sel.value = getLang();
 }
 
 async function load() {
@@ -26,50 +36,54 @@ async function load() {
     "remoteEnabled",
     "remoteEndpoint",
     "remoteToken",
+    "remoteSource",
   ]);
   $("enabled").checked = Boolean(cfg.remoteEnabled);
   $("endpoint").value = cfg.remoteEndpoint ?? "";
   $("token").value = cfg.remoteToken ?? "";
+  $("source").value = cfg.remoteSource ?? "";
   await showStatus();
 }
 
 async function showStatus() {
   const res = await chrome.runtime.sendMessage({ type: "push-status" }).catch(() => null);
   if (!res?.status) {
-    say("Nothing sent yet.");
+    say(t("st.nothing"));
     return;
   }
   const s = res.status;
-  const upTo = res.lastPushedTs ? `\nforwarded up to: ${fmtTime(res.lastPushedTs)}` : "";
+  const upTo = res.lastPushedTs ? `\n${t("st.upTo", { t: fmtTime(res.lastPushedTs) })}` : "";
   if (s.ok) {
-    const total = s.info?.total;
-    say(
-      `Last success: ${fmtTime(s.at)}\n${s.sent} sample(s) sent` +
-        (total ? `, ${total} on the server` : "") +
-        upTo,
-      "ok"
-    );
+    say(t("st.ok", { t: fmtTime(s.at), n: s.sent }) + upTo, "ok");
   } else {
-    say(`Last error: ${fmtTime(s.at)}\n${s.error}${upTo}`, "err");
+    say(t("st.err", { t: fmtTime(s.at), e: s.error }) + upTo, "err");
   }
 }
+
+$("lang").addEventListener("change", async (e) => {
+  await setLang(e.target.value);
+  applyDom();
+  await showStatus();
+});
 
 $("save").addEventListener("click", async () => {
   const endpoint = $("endpoint").value.trim();
   const token = $("token").value.trim();
+  const source = $("source").value.trim();
   const enabled = $("enabled").checked;
 
   try {
     if (enabled) {
-      if (!endpoint || !token) throw new Error("Endpoint and token are both required.");
+      if (!endpoint || !token) throw new Error(t("st.needBoth"));
       await ensurePermission(endpoint);
     }
     await chrome.storage.local.set({
       remoteEnabled: enabled,
       remoteEndpoint: endpoint,
       remoteToken: token,
+      remoteSource: source,
     });
-    say(enabled ? "Saved, forwarding is on." : "Saved, forwarding is off.", "ok");
+    say(t(enabled ? "st.savedOn" : "st.savedOff"), "ok");
   } catch (e) {
     say(e.message, "err");
   }
@@ -85,28 +99,28 @@ $("test").addEventListener("click", async () => {
     url.search = "";
     const res = await fetch(url.toString());
     const body = await res.json();
-    say(
-      `Reachable. HTTP ${res.status}\n${body.samples} samples on the server` +
-        (body.last_ts ? `, last ${fmtTime(body.last_ts)}` : ""),
-      "ok"
-    );
+    say(t("st.reach", { s: res.status, n: body.samples }), "ok");
   } catch (e) {
-    say(`Not reachable: ${e.message}`, "err");
+    say(t("st.noReach", { e: e.message }), "err");
   }
 });
 
 $("pushnow").addEventListener("click", async () => {
-  say("sending …");
+  say(t("st.sending"));
   const res = await chrome.runtime.sendMessage({ type: "push-now" }).catch(() => null);
-  if (res?.skipped) say("Forwarding is not enabled.", "err");
+  if (res?.skipped) say(t("st.notEnabled"), "err");
   else await showStatus();
 });
 
 $("resend").addEventListener("click", async () => {
-  if (!confirm("Send the entire history to the server again?")) return;
+  if (!confirm(t("c.resend"))) return;
   await chrome.runtime.sendMessage({ type: "push-reset" });
   await chrome.runtime.sendMessage({ type: "push-now" });
   await showStatus();
 });
 
-load();
+initLang().then(() => {
+  fillLanguages();
+  applyDom();
+  return load();
+});

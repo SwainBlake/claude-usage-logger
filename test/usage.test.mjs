@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 // Imports must stay on one line — test/runner.html strips them line by line.
 import { normalize, toBlocks, rateOf, forecast, hourHistogram, selectPending, sameWindow, snapWindow, HOUR, DAY } from "../usage.js";
+import { MESSAGES, LANGS, DEFAULT_LANG, RTL, t, setLangSync } from "../i18n.js";
 // drawIcon/levelColor come from ../icon.js. Those tests need a canvas and only run
 // in the browser runner (test/runner.html), not under node --test.
 
@@ -210,3 +211,62 @@ if (typeof OffscreenCanvas !== "undefined") {
     }
   });
 }
+
+
+/* ------------------------------------------------------------------- i18n */
+
+const PLACEHOLDER = /\{(\w+)\}/g;
+const placeholders = (s) => new Set([...s.matchAll(PLACEHOLDER)].map((m) => m[1]));
+
+test("every advertised language has a translation table", () => {
+  for (const [code] of LANGS) {
+    assert.ok(MESSAGES[code], `missing table for ${code}`);
+  }
+  assert.equal(Object.keys(MESSAGES).length, LANGS.length);
+});
+
+test("no language is missing a key and none has stray keys", () => {
+  const base = Object.keys(MESSAGES[DEFAULT_LANG]).sort();
+  for (const [code] of LANGS) {
+    const keys = Object.keys(MESSAGES[code]).sort();
+    const missing = base.filter((k) => !keys.includes(k));
+    const extra = keys.filter((k) => !base.includes(k));
+    assert.equal(missing.length, 0, `${code} missing: ${missing.join(", ")}`);
+    assert.equal(extra.length, 0, `${code} unexpected: ${extra.join(", ")}`);
+  }
+});
+
+test("placeholders survive translation", () => {
+  // A dropped {t} silently produces a sentence with a hole in it — exactly the
+  // kind of thing nobody notices in a language they do not read.
+  const base = MESSAGES[DEFAULT_LANG];
+  for (const [code] of LANGS) {
+    for (const key of Object.keys(base)) {
+      const want = placeholders(base[key]);
+      const got = placeholders(MESSAGES[code][key]);
+      assert.deepEqual([...got].sort(), [...want].sort(), `${code} / ${key}`);
+    }
+  }
+});
+
+test("no translation was left empty", () => {
+  for (const [code] of LANGS) {
+    for (const [key, value] of Object.entries(MESSAGES[code])) {
+      assert.ok(typeof value === "string" && value.trim().length > 0, `${code} / ${key}`);
+    }
+  }
+});
+
+test("t substitutes and falls back to English", () => {
+  setLangSync("de");
+  assert.equal(t("t.m", { m: 7 }), "7 Min");
+  assert.equal(t("does.not.exist"), "does.not.exist");
+  setLangSync("en");
+  assert.equal(t("t.m", { m: 7 }), "7m");
+  assert.equal(t("t.m"), "{m}m", "missing vars leave the placeholder visible");
+});
+
+test("the default language is English", () => {
+  assert.equal(DEFAULT_LANG, "en");
+  assert.ok(RTL.has("ar") && !RTL.has("en"));
+});

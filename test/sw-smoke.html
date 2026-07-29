@@ -26,7 +26,7 @@
         results.push([cond ? "PASS" : "FAIL", name, cond ? "" : String(detail)]);
 
       // ------------------------------------------------------------- Fakes
-      const calls = { badge: [], icon: [], title: [], notifications: [], tabMsgs: [] };
+      const calls = { badge: [], icon: [], title: [], notifications: [], tabMsgs: [], broadcasts: [] };
       const storage = {};
       let alarmHandler = null;
       let messageHandler = null;
@@ -38,6 +38,9 @@
       globalThis.chrome = {
         runtime: {
           onMessage: { addListener: (fn) => (messageHandler = fn) },
+          // The worker broadcasts every stored sample so an open popup redraws.
+          sendMessage: async (msg) => { calls.broadcasts.push(msg); },
+          openOptionsPage: () => {},
           onStartup: listener(startup),
           onInstalled: listener(installed),
           getURL: (p) => p,
@@ -55,6 +58,7 @@
           setTitle: async (o) => calls.title.push(o.title),
         },
         storage: {
+          onChanged: { addListener: () => {} },
           local: {
             get: async (keys) => {
               const k = Array.isArray(keys) ? keys : [keys];
@@ -109,6 +113,8 @@
       await db.clearMeta();
 
       await import("../sw.js");
+      // Startup is gated behind loading the language, so let that settle.
+      await new Promise((r) => setTimeout(r, 50));
 
       check("registers a message handler", typeof messageHandler === "function");
       check("registers an alarm handler", typeof alarmHandler === "function");
@@ -137,6 +143,8 @@
         calls.title.at(-1));
       check("notifies at 91% weekly",
         calls.notifications.some((t) => /weekly limit/.test(t)), calls.notifications);
+      check("broadcasts the new sample to an open popup",
+        calls.broadcasts.some((m) => m?.type === "sample-added"), calls.broadcasts);
 
       // A second sample in the same window must not notify again, even though the
       // API reports a slightly different resets_at.

@@ -6,14 +6,14 @@
     <style>
       body { width: auto; max-width: 620px; margin: 0 auto; padding: 24px 20px; }
       label { display: block; margin: 14px 0 4px; font-size: 12px; color: var(--dim); }
-      input[type="text"], input[type="password"] {
+      input[type="text"], input[type="password"], select {
         width: 100%; padding: 7px 9px; font: inherit;
         background: var(--panel); color: var(--fg);
         border: 1px solid var(--line); border-radius: 6px;
       }
-      input:focus { outline: none; border-color: var(--accent); }
+      input:focus, select:focus { outline: none; border-color: var(--accent); }
       .row { display: flex; align-items: center; gap: 8px; margin: 16px 0; }
-      .actions { display: flex; gap: 8px; margin-top: 18px; }
+      .actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
       button.primary {
         background: var(--accent); border: 1px solid var(--accent); color: #1a1a19;
         border-radius: 6px; padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer;
@@ -25,37 +25,40 @@
       #status.err { border-color: var(--bad); }
       .hint { font-size: 11px; color: var(--dim); margin-top: 5px; line-height: 1.5; }
       h1 { font-size: 15px; margin: 0 0 4px; }
+      hr { border: none; border-top: 1px solid var(--line); margin: 22px 0 4px; }
     </style>
-    <title>Claude Usage — Settings</title>
+    <title>Claude Usage</title>
   </head>
   <body>
-    <h1>Forward to a server</h1>
-    <p class="hint">
-      Every new sample is also sent to the endpoint below. Samples recorded earlier are
-      backfilled on the first success. If sending fails, everything stays in local
-      storage and is retried later.
-    </p>
+    <label for="lang" data-i18n="o.lang"></label>
+    <select id="lang"></select>
+
+    <hr />
+
+    <h1 data-i18n="o.title"></h1>
+    <p class="hint" data-i18n="o.intro"></p>
 
     <div class="row">
       <input type="checkbox" id="enabled" />
-      <label for="enabled" style="margin: 0">Forwarding enabled</label>
+      <label for="enabled" style="margin: 0" data-i18n="o.enabled"></label>
     </div>
 
-    <label for="endpoint">Endpoint</label>
+    <label for="endpoint" data-i18n="o.endpoint"></label>
     <input type="text" id="endpoint" placeholder="http://your-server:8787/ingest" />
-    <div class="hint">
-      On save, Chrome asks for access to this host — without granting it the extension
-      cannot send.
-    </div>
+    <div class="hint" data-i18n="o.endpointHint"></div>
 
-    <label for="token">Token</label>
-    <input type="password" id="token" placeholder="from /var/lib/claude-usage/token" />
+    <label for="token" data-i18n="o.token"></label>
+    <input type="password" id="token" data-i18n-ph="o.tokenPh" />
+
+    <label for="source" data-i18n="o.source"></label>
+    <input type="text" id="source" data-i18n-ph="o.sourcePh" />
+    <div class="hint" data-i18n="o.sourceHint"></div>
 
     <div class="actions">
-      <button class="primary" id="save">Save</button>
-      <button class="ghost" id="test">Test connection</button>
-      <button class="ghost" id="pushnow">Send now</button>
-      <button class="ghost danger" id="resend">Resend everything</button>
+      <button class="primary" id="save" data-i18n="o.save"></button>
+      <button class="ghost" id="test" data-i18n="o.test"></button>
+      <button class="ghost" id="pushnow" data-i18n="o.sendNow"></button>
+      <button class="ghost danger" id="resend" data-i18n="o.resend"></button>
     </div>
 
     <div id="status"></div>

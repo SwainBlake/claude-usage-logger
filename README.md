@@ -66,6 +66,15 @@ The badge on the extension icon shows the 5-hour value; the tooltip shows both.
 - The popup shows the 5-hour limit up front, plus the weekly value, burn rate, forecast
   until reset, history curves, usage by time of day, session history and CSV export.
 
+**Language:** popup and options are translated into 20 languages, selectable in the
+options. The default is English regardless of browser locale — `chrome.i18n` was not
+used because it follows the browser and cannot be overridden by the user. Arabic
+renders right-to-left. Tests fail if any language is missing a key or drops a
+`{placeholder}`.
+
+**Live popup:** while the popup is open, a newly stored sample redraws it immediately —
+the worker broadcasts each sample and the popup listens.
+
 **Toolbar display:** the icon shows two bars — the 5-hour limit on top in orange, the
 weekly limit below it, colored green/amber/red by utilization. Both sit in the upper half
 because Chrome covers the lower half with the badge.
@@ -108,6 +117,16 @@ first success (in batches of 500). If sending fails, `lastPushedTs` stays put an
 same batch is retried later — the receiver deduplicates by `ts`, so sending twice is
 harmless. Local data is kept either way; forwarding is a copy, not a move.
 
+**One series per machine.** Set a device name in the options and it travels with every
+sample. The receiver keeps one file per source (`usage-<name>.jsonl`, plus `usage.jsonl`
+for samples without a name). Without this, two browsers pushing to the same endpoint
+interleave into a single series with conflicting reset windows, and every statistic
+derived from it is meaningless. Source names are sanitised before they touch the
+filesystem.
+
+Forwarding can be switched on and off straight from the popup footer, without opening
+the options.
+
 **Receiver API:**
 
 | Route | Purpose |
@@ -115,12 +134,14 @@ harmless. Local data is kept either way; forwarding is a copy, not a move.
 | `POST /ingest` | JSON array of samples, header `X-Auth-Token` |
 | `GET /latest` | most recent sample |
 | `GET /samples?since=<epoch_ms>&limit=<n>` | time series |
-| `GET /health` | status check without a token |
+| `GET /sources` | list of known sources |
+| `GET /health` | status check without a token, includes per-source counts |
 
 **For the consuming session:**
 
 ```bash
-python3 /opt/claude-usage/usage_receiver.py report
+python3 /opt/claude-usage/usage_receiver.py report            # every source
+python3 /opt/claude-usage/usage_receiver.py report laptop-a   # just one
 ```
 
 prints current percentages, reset times, burn rate and forecast as text. Raw data lives
@@ -219,6 +240,7 @@ locally. The endpoint is configured at runtime in the extension options, not in 
 | `sw.js` | cadence, fetching, storage, badge/icon, notifications, forwarding |
 | `usage.js` | pure logic: normalize, blocks, rate, forecast, histogram, push selection |
 | `icon.js` | draws the toolbar icon (two bars) |
+| `i18n.js` | translations for 20 languages, `{placeholder}` substitution, RTL |
 | `db.js` | IndexedDB wrapper |
 | `popup.html/.css/.js` | statistics UI, canvas charts, CSV export |
 | `options.html/.js` | forwarding settings (endpoint, token) |

@@ -1,5 +1,6 @@
 import { getSamples, clearSamples, getMeta } from "./db.js";
 import { toBlocks, rateOf, forecast, hourHistogram, HOUR, DAY } from "./usage.js";
+import { initLang, applyDom, t } from "./i18n.js";
 
 const COLORS = {
   ok: "#3d8f5b",
@@ -12,22 +13,27 @@ const COLORS = {
 
 const colorFor = (p) => (p >= 90 ? COLORS.bad : p >= 70 ? COLORS.warn : COLORS.ok);
 
+// The popup is also opened directly from a plain web server during development,
+// where there is no extension context. Everything that needs one is guarded so
+// the rendering path stays testable.
+const hasChrome = typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);
+
 /* ---------------------------------------------------------------- Helpers */
 
 function fmtDuration(ms) {
-  if (ms <= 0) return "now";
+  if (ms <= 0) return t("t.now");
   const totalMin = Math.round(ms / 60000);
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  if (h >= 24) return `${Math.floor(h / 24)}d ${h % 24}h`;
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  if (h >= 24) return t("t.dh", { d: Math.floor(h / 24), h: h % 24 });
+  return h > 0 ? t("t.hm", { h, m }) : t("t.m", { m });
 }
 
 // Dates follow the browser locale on purpose — the numbers matter, not the format.
-const fmtTime = (t) =>
-  new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-const fmtDate = (t) =>
-  new Date(t).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
+const fmtTime = (x) =>
+  new Date(x).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+const fmtDate = (x) =>
+  new Date(x).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
 
 /* ----------------------------------------------------------------- Charts */
 
@@ -51,7 +57,7 @@ function drawSeries(canvas, points, { xMin, xMax, color }) {
 
   const x0 = xMin ?? points[0]?.t ?? 0;
   const x1 = Math.max(xMax ?? 0, points[points.length - 1]?.t ?? 0, x0 + 1);
-  const X = (t) => pad.l + ((t - x0) / (x1 - x0)) * iw;
+  const X = (x) => pad.l + ((x - x0) / (x1 - x0)) * iw;
   const Y = (v) => pad.t + ih - (Math.min(v, 100) / 100) * ih;
 
   ctx.font = "9px system-ui, sans-serif";
@@ -73,7 +79,7 @@ function drawSeries(canvas, points, { xMin, xMax, color }) {
   if (points.length === 0) {
     ctx.fillStyle = COLORS.dim;
     ctx.textAlign = "center";
-    ctx.fillText("no data", w / 2, h / 2);
+    ctx.fillText(t("l.noData"), w / 2, h / 2);
     return;
   }
 
@@ -105,7 +111,7 @@ function drawSeries(canvas, points, { xMin, xMax, color }) {
   ctx.textAlign = "left";
   ctx.fillText(fmtTime(x0), pad.l, h - 3);
   ctx.textAlign = "right";
-  ctx.fillText(`resets ${fmtTime(x1)}`, w - pad.r, h - 3);
+  ctx.fillText(t("l.resetsAt", { t: fmtTime(x1) }), w - pad.r, h - 3);
 }
 
 function drawBars(canvas, values) {
@@ -133,10 +139,10 @@ function drawBars(canvas, values) {
   ctx.textBaseline = "bottom";
   for (const hh of [0, 6, 12, 18]) {
     ctx.textAlign = "center";
-    ctx.fillText(`${hh}`, pad.l + (hh + 0.5) * bw, h - 3);
+    ctx.fillText(String(hh), pad.l + (hh + 0.5) * bw, h - 3);
   }
   ctx.textAlign = "right";
-  ctx.fillText("23h", w - pad.r, h - 3);
+  ctx.fillText(t("l.hour", { h: 23 }), w - pad.r, h - 3);
 }
 
 /* ------------------------------------------------------------------ Cards */
@@ -148,16 +154,15 @@ function renderCard(el, entry, block, { perDay }) {
   bar.style.width = `${Math.min(pct, 100)}%`;
   bar.style.background = colorFor(pct);
 
-  const resetEl = el.querySelector("[data-reset]");
-  resetEl.textContent = entry?.resetsAt
-    ? `resets in ${fmtDuration(entry.resetsAt - Date.now())}`
-    : "no active window";
+  el.querySelector("[data-reset]").textContent = entry?.resetsAt
+    ? t("l.resetsIn", { t: fmtDuration(entry.resetsAt - Date.now()) })
+    : t("l.noWindow");
 
   const rate = rateOf(block, 20 * 60e3);
   const rateEl = el.querySelector("[data-rate]");
   const unit = perDay ? DAY : HOUR;
   rateEl.textContent =
-    rate === null ? "—" : `${(rate * unit).toFixed(1)}%/${perDay ? "day" : "h"}`;
+    rate === null ? "—" : t(perDay ? "r.day" : "r.hour", { r: (rate * unit).toFixed(1) });
 
   const fc = el.querySelector("[data-forecast]");
   fc.className = "forecast";
@@ -165,12 +170,12 @@ function renderCard(el, entry, block, { perDay }) {
   if (!f) {
     fc.textContent = "";
   } else if (f.kind === "flat") {
-    fc.textContent = "Forecast: steady until reset";
+    fc.textContent = t("fc.steady");
   } else if (f.kind === "limit") {
-    fc.textContent = `Limit reached in ~${fmtDuration(f.hitsInMs)}`;
+    fc.textContent = t("fc.limit", { t: fmtDuration(f.hitsInMs) });
     fc.classList.add(f.hitsInMs < f.remain / 2 ? "bad" : "warn");
   } else {
-    fc.textContent = `Forecast at reset: ~${Math.round(f.projected)}%`;
+    fc.textContent = t("fc.at", { p: Math.round(f.projected) });
     if (f.projected >= 85) fc.classList.add("warn");
   }
 }
@@ -181,22 +186,23 @@ function renderHeadline(entry, block) {
   document.getElementById("hl-value").textContent = `${Math.round(pct)}%`;
   document.getElementById("hl-bar").style.width = `${Math.min(pct, 100)}%`;
   document.getElementById("hl-reset").textContent = entry?.resetsAt
-    ? `resets in ${fmtDuration(entry.resetsAt - Date.now())}`
-    : "no active window";
+    ? t("l.resetsIn", { t: fmtDuration(entry.resetsAt - Date.now()) })
+    : t("l.noWindow");
 
   const note = document.getElementById("hl-note");
   note.className = "hl-note";
   const rate = rateOf(block);
   const f = forecast(pct, entry?.resetsAt, rate, Date.now());
+  const r = rate === null ? "0.0" : (rate * HOUR).toFixed(1);
   if (!f) {
-    note.textContent = rate === null ? "Rate: not enough data yet" : "";
+    note.textContent = rate === null ? t("n.rateNone") : "";
   } else if (f.kind === "flat") {
-    note.textContent = `${(rate * HOUR).toFixed(1)}%/h — steady until reset`;
+    note.textContent = t("n.steady", { r });
   } else if (f.kind === "limit") {
-    note.textContent = `${(rate * HOUR).toFixed(1)}%/h — limit reached in ~${fmtDuration(f.hitsInMs)}`;
+    note.textContent = t("n.limit", { r, t: fmtDuration(f.hitsInMs) });
     note.classList.add(f.hitsInMs < f.remain / 2 ? "bad" : "warn");
   } else {
-    note.textContent = `${(rate * HOUR).toFixed(1)}%/h — forecast ~${Math.round(f.projected)}% at reset`;
+    note.textContent = t("n.at", { r, p: Math.round(f.projected) });
     if (f.projected >= 85) note.classList.add("warn");
   }
 }
@@ -205,15 +211,29 @@ function renderHeadline(entry, block) {
 async function renderMode() {
   const el = document.getElementById("mode");
   const mode = await getMeta("pollMode");
-  const map = {
-    serviceworker: ["direct", "direct", "The service worker calls the API itself — no open tab needed."],
-    tab: ["via tab", "tab", "Chrome withholds the cookies from the worker. Fetching runs through an open claude.ai tab."],
-    none: ["no fetch", "none", "Neither a direct fetch nor a reachable claude.ai tab."],
-  };
-  const [label, cls, title] = map[mode] ?? ["mode unknown", "", "No fetch attempted since the last start."];
-  el.textContent = label;
-  el.className = cls;
-  el.title = title;
+  const key = { serviceworker: "direct", tab: "tab", none: "none" }[mode] ?? "unknown";
+  el.textContent = t(`mode.${key}`);
+  el.className = key === "unknown" ? "" : key;
+  el.title = t(`mode.${key}Tip`);
+}
+
+/** Forwarding switch — the server can be turned off without opening the options. */
+async function renderServer() {
+  const el = document.getElementById("server");
+  const cfg = hasChrome
+    ? await chrome.storage.local.get(["remoteEnabled", "remoteEndpoint", "remoteToken"])
+    : {};
+  const configured = Boolean(cfg.remoteEndpoint && cfg.remoteToken);
+  if (!configured) {
+    el.textContent = t("srv.unset");
+    el.className = "ghost srv unset";
+  } else {
+    el.textContent = t(cfg.remoteEnabled ? "srv.on" : "srv.off");
+    el.className = `ghost srv ${cfg.remoteEnabled ? "on" : "off"}`;
+  }
+  el.dataset.configured = String(configured);
+  el.dataset.enabled = String(Boolean(cfg.remoteEnabled));
+  el.title = t("o.title");
 }
 
 /* ------------------------------------------------------------- Statistics */
@@ -231,24 +251,22 @@ function renderStats(el, samples, sessionBlocks, weeklyBlocks) {
       : null;
 
   const rows = [
-    ["Recording since", samples.length ? `${fmtDate(samples[0].ts)} ${fmtTime(samples[0].ts)}` : "—"],
-    ["Data points", String(samples.length)],
-    ["Sessions recorded", String(sessionBlocks.length)],
-    ["Avg session peak", avgPeak === null ? "—" : `${avgPeak.toFixed(1)}%`],
-    ["Highest session peak", peaks.length ? `${Math.max(...peaks).toFixed(0)}%` : "—"],
-    ["Sessions ≥ 90%", String(peaks.filter((p) => p >= 90).length)],
-    ["Avg usage this week", weekPerDay === null ? "—" : `${weekPerDay.toFixed(1)}%/day`],
+    [t("s.since"), samples.length ? `${fmtDate(samples[0].ts)} ${fmtTime(samples[0].ts)}` : "—"],
+    [t("s.points"), String(samples.length)],
+    [t("s.sessions"), String(sessionBlocks.length)],
+    [t("s.avgPeak"), avgPeak === null ? "—" : `${avgPeak.toFixed(1)}%`],
+    [t("s.maxPeak"), peaks.length ? `${Math.max(...peaks).toFixed(0)}%` : "—"],
+    [t("s.over90"), String(peaks.filter((p) => p >= 90).length)],
+    [t("s.perDay"), weekPerDay === null ? "—" : t("r.day", { r: weekPerDay.toFixed(1) })],
   ];
 
-  el.innerHTML = rows
-    .map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`)
-    .join("");
+  el.innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
 }
 
 function renderHistory(el, sessionBlocks) {
   const done = sessionBlocks.slice(0, -1).slice(-8).reverse();
   if (done.length === 0) {
-    el.innerHTML = `<tr><td>No completed session recorded yet.</td></tr>`;
+    el.innerHTML = `<tr><td>${t("h.empty")}</td></tr>`;
     return;
   }
   el.innerHTML = done
@@ -267,6 +285,9 @@ function renderHistory(el, sessionBlocks) {
 /* --------------------------------------------------------------- Rendering */
 
 async function render() {
+  applyDom();
+  await renderServer();
+
   const samples = (await getSamples()).sort((a, b) => a.ts - b.ts);
   const empty = document.getElementById("empty");
   const content = document.getElementById("content");
@@ -288,9 +309,7 @@ async function render() {
 
   renderHeadline(last.session, curSession);
   renderMode();
-  renderCard(document.getElementById("card-weekly"), last.weekly, curWeekly, {
-    perDay: true,
-  });
+  renderCard(document.getElementById("card-weekly"), last.weekly, curWeekly, { perDay: true });
 
   drawSeries(document.getElementById("chart-session"), curSession?.points ?? [], {
     xMin: curSession?.points[0]?.t,
@@ -307,33 +326,23 @@ async function render() {
   renderStats(document.getElementById("stats"), samples, sessionBlocks, weeklyBlocks);
   renderHistory(document.getElementById("history"), sessionBlocks);
 
-  document.getElementById("info").textContent = `last ${fmtTime(last.ts)}`;
+  document.getElementById("info").textContent = t("l.last", { t: fmtTime(last.ts) });
 }
 
 /* ----------------------------------------------------------------- Actions */
 
 function toCsv(samples) {
   const head = [
-    "timestamp_iso",
-    "timestamp_ms",
-    "session_percent",
-    "session_resets_at",
-    "session_severity",
-    "weekly_percent",
-    "weekly_resets_at",
-    "weekly_severity",
+    "timestamp_iso", "timestamp_ms",
+    "session_percent", "session_resets_at", "session_severity",
+    "weekly_percent", "weekly_resets_at", "weekly_severity",
   ];
-  const iso = (t) => (t ? new Date(t).toISOString() : "");
+  const iso = (x) => (x ? new Date(x).toISOString() : "");
   const rows = samples.map((s) =>
     [
-      iso(s.ts),
-      s.ts,
-      s.session?.percent ?? "",
-      iso(s.session?.resetsAt),
-      s.session?.severity ?? "",
-      s.weekly?.percent ?? "",
-      iso(s.weekly?.resetsAt),
-      s.weekly?.severity ?? "",
+      iso(s.ts), s.ts,
+      s.session?.percent ?? "", iso(s.session?.resetsAt), s.session?.severity ?? "",
+      s.weekly?.percent ?? "", iso(s.weekly?.resetsAt), s.weekly?.severity ?? "",
     ].join(",")
   );
   return [head.join(","), ...rows].join("\n");
@@ -353,18 +362,46 @@ document.getElementById("refresh").addEventListener("click", async () => {
   const btn = document.getElementById("refresh");
   btn.disabled = true;
   const res = await chrome.runtime.sendMessage({ type: "poll-now" }).catch(() => null);
-  if (!res?.ok) {
-    document.getElementById("info").textContent =
-      "Fetch failed — neither directly nor through a claude.ai tab";
-  }
+  if (!res?.ok) document.getElementById("info").textContent = t("e.fetch");
   await render();
   btn.disabled = false;
 });
 
 document.getElementById("wipe").addEventListener("click", async () => {
-  if (!confirm("Delete all recorded usage data?")) return;
+  if (!confirm(t("c.wipe"))) return;
   await clearSamples();
   await render();
 });
 
-render();
+document.getElementById("server").addEventListener("click", async () => {
+  const el = document.getElementById("server");
+  if (el.dataset.configured !== "true") {
+    chrome.runtime.openOptionsPage();
+    return;
+  }
+  const enabled = el.dataset.enabled !== "true";
+  await chrome.storage.local.set({ remoteEnabled: enabled });
+  await renderServer();
+  if (enabled) chrome.runtime.sendMessage({ type: "push-now" }).catch(() => {});
+});
+
+/* ------------------------------------------------------------------- Live */
+
+// While the popup is open a new sample would otherwise go unnoticed until the
+// next manual open. The worker announces every stored sample; the popup redraws.
+if (hasChrome) {
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === "sample-added") render();
+  });
+
+  // Language or forwarding changed in the options tab -> reflect it immediately.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if ("lang" in changes) initLang().then(render);
+    else if ("remoteEnabled" in changes || "remoteEndpoint" in changes || "remoteToken" in changes) {
+      renderServer();
+    }
+  });
+}
+
+initLang().then(render);

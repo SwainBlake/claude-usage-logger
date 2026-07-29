@@ -23,10 +23,11 @@
     <script type="module">
       import * as UsageModule from "../usage.js";
       import * as Icon from "../icon.js";
+      import * as I18n from "../i18n.js";
 
       // OffscreenCanvas exists in the browser too, so drawIcon runs the exact same
       // drawing logic here as it does in the service worker.
-      const U = { ...UsageModule, ...Icon };
+      const U = { ...UsageModule, ...Icon, ...I18n };
 
       const results = [];
       const test = (name, fn) => {

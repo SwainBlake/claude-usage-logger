@@ -12,15 +12,23 @@ Endpoints
 ---------
 POST /ingest    Body: JSON array of samples. Header: X-Auth-Token.
                 Response: {"accepted": n, "duplicates": m, "last_ts": ts}
-GET  /latest    Most recent sample as JSON.
-GET  /samples?since=<epoch_ms>&limit=<n>   Samples from a point in time.
-GET  /health    {"ok": true, "samples": n} — no token required.
+GET  /latest?source=<name>    Most recent sample of that source.
+GET  /samples?source=<name>&since=<epoch_ms>&limit=<n>   Samples from a point in time.
+GET  /sources   List of known sources.
+GET  /health    {"ok": true, "samples": n, "sources": {...}} — no token required.
 
-Storage: JSONL, one line per sample, ascending by ts.
+    usage_receiver.py report [source]   summary for one or all sources
+
+Storage: one JSONL file per source, one line per sample, ascending by ts.
+Samples carry an optional "source" naming the browser they came from. Two
+machines writing into one series would interleave windows with different
+reset times and make every statistic meaningless, so each source gets its own
+file. Samples without a source land in the "default" series.
 """
 
 import json
 import os
+import re
 import sys
 import threading
 from datetime import datetime, timezone
@@ -28,7 +36,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 DATA_DIR = os.environ.get("CLAUDE_USAGE_DIR", "/var/lib/claude-usage")
-DATA_FILE = os.path.join(DATA_DIR, "usage.jsonl")
 TOKEN_FILE = os.path.join(DATA_DIR, "token")
 PORT = int(os.environ.get("CLAUDE_USAGE_PORT", "8787"))
 BIND = os.environ.get("CLAUDE_USAGE_BIND", "0.0.0.0")
@@ -38,36 +45,68 @@ HOUR_MS = 3600_000
 DAY_MS = 24 * HOUR_MS
 
 _lock = threading.Lock()
-_seen = set()
-_last_ts = 0
+_seen = {}       # source -> set of known timestamps
+_last_ts = {}    # source -> newest timestamp
+
+DEFAULT_SOURCE = "default"
+
+
+def safe_source(name):
+    """Sources become file names, so keep them boring and bounded."""
+    if not isinstance(name, str) or not name.strip():
+        return DEFAULT_SOURCE
+    return re.sub(r"[^A-Za-z0-9._-]", "_", name.strip())[:64] or DEFAULT_SOURCE
+
+
+def data_file(source):
+    # The default series keeps the original name so existing files stay readable.
+    if source == DEFAULT_SOURCE:
+        return os.path.join(DATA_DIR, "usage.jsonl")
+    return os.path.join(DATA_DIR, f"usage-{source}.jsonl")
+
+
+def known_sources():
+    out = []
+    if os.path.exists(os.path.join(DATA_DIR, "usage.jsonl")):
+        out.append(DEFAULT_SOURCE)
+    for name in sorted(os.listdir(DATA_DIR)) if os.path.isdir(DATA_DIR) else []:
+        if name.startswith("usage-") and name.endswith(".jsonl"):
+            out.append(name[len("usage-"):-len(".jsonl")])
+    return out
 
 
 # --------------------------------------------------------------- Persistence
 
 def load_seen():
     """Read known timestamps at startup so /ingest stays idempotent."""
-    global _last_ts
-    if not os.path.exists(DATA_FILE):
-        return
-    with open(DATA_FILE, "r", encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                ts = json.loads(line).get("ts")
-            except json.JSONDecodeError:
-                continue  # skip a broken line, keep the rest usable
-            if isinstance(ts, int):
-                _seen.add(ts)
-                _last_ts = max(_last_ts, ts)
+    for source in known_sources():
+        seen, last = set(), 0
+        with open(data_file(source), "r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    ts = json.loads(line).get("ts")
+                except json.JSONDecodeError:
+                    continue  # skip a broken line, keep the rest usable
+                if isinstance(ts, int):
+                    seen.add(ts)
+                    last = max(last, ts)
+        _seen[source] = seen
+        _last_ts[source] = last
 
 
-def read_samples(since=0, limit=None):
+def total_samples():
+    return sum(len(s) for s in _seen.values())
+
+
+def read_samples(source=DEFAULT_SOURCE, since=0, limit=None):
     out = []
-    if not os.path.exists(DATA_FILE):
+    path = data_file(source)
+    if not os.path.exists(path):
         return out
-    with open(DATA_FILE, "r", encoding="utf-8") as fh:
+    with open(path, "r", encoding="utf-8") as fh:
         for line in fh:
             line = line.strip()
             if not line:
@@ -97,25 +136,30 @@ def valid_sample(s):
 
 
 def append_samples(samples):
-    """Append new samples. Returns (accepted, duplicates, rejected)."""
-    global _last_ts
+    """Append new samples, split by source. Returns (accepted, duplicates, rejected)."""
     accepted = duplicates = rejected = 0
+    by_source = {}
+    for s in samples:
+        if not valid_sample(s):
+            rejected += 1
+            continue
+        by_source.setdefault(safe_source(s.get("source")), []).append(s)
+
     with _lock:
         os.makedirs(DATA_DIR, exist_ok=True)
-        with open(DATA_FILE, "a", encoding="utf-8") as fh:
-            for s in samples:
-                if not valid_sample(s):
-                    rejected += 1
-                    continue
-                if s["ts"] in _seen:
-                    duplicates += 1
-                    continue
-                fh.write(json.dumps(s, separators=(",", ":"), sort_keys=True) + "\n")
-                _seen.add(s["ts"])
-                _last_ts = max(_last_ts, s["ts"])
-                accepted += 1
-            fh.flush()
-            os.fsync(fh.fileno())
+        for source, items in by_source.items():
+            seen = _seen.setdefault(source, set())
+            with open(data_file(source), "a", encoding="utf-8") as fh:
+                for s in items:
+                    if s["ts"] in seen:
+                        duplicates += 1
+                        continue
+                    fh.write(json.dumps(s, separators=(",", ":"), sort_keys=True) + "\n")
+                    seen.add(s["ts"])
+                    _last_ts[source] = max(_last_ts.get(source, 0), s["ts"])
+                    accepted += 1
+                fh.flush()
+                os.fsync(fh.fileno())
     return accepted, duplicates, rejected
 
 
@@ -170,31 +214,41 @@ class Handler(BaseHTTPRequestHandler):
 
         accepted, duplicates, rejected = append_samples(payload)
         self.log_message(
-            "ingest: %d new, %d duplicate, %d rejected (total %d)",
-            accepted, duplicates, rejected, len(_seen),
+            "ingest: %d new, %d duplicate, %d rejected (total %d, sources %s)",
+            accepted, duplicates, rejected, total_samples(), ",".join(sorted(_seen)) or "-",
         )
         self._send(200, {
             "accepted": accepted,
             "duplicates": duplicates,
             "rejected": rejected,
-            "last_ts": _last_ts,
-            "total": len(_seen),
+            "last_ts": max(_last_ts.values(), default=0),
+            "total": total_samples(),
+            "sources": {s: len(v) for s, v in sorted(_seen.items())},
         })
 
     def do_GET(self):
         url = urlparse(self.path)
+        q = parse_qs(url.query)
+        source = safe_source(q.get("source", [DEFAULT_SOURCE])[0])
+
         if url.path == "/health":
-            return self._send(200, {"ok": True, "samples": len(_seen), "last_ts": _last_ts})
+            return self._send(200, {
+                "ok": True,
+                "samples": total_samples(),
+                "last_ts": max(_last_ts.values(), default=0),
+                "sources": {s: len(v) for s, v in sorted(_seen.items())},
+            })
         if not self._authorized():
             return
+        if url.path == "/sources":
+            return self._send(200, sorted(set(known_sources()) | set(_seen)))
         if url.path == "/latest":
-            samples = read_samples(limit=1)
+            samples = read_samples(source, limit=1)
             return self._send(200, samples[0] if samples else {})
         if url.path == "/samples":
-            q = parse_qs(url.query)
             since = int(q.get("since", ["0"])[0])
             limit = int(q.get("limit", ["0"])[0]) or None
-            return self._send(200, read_samples(since, limit))
+            return self._send(200, read_samples(source, since, limit))
         self._send(404, {"error": "not found"})
 
     def log_message(self, fmt, *args):
@@ -206,7 +260,8 @@ def serve():
     load_seen()
     Handler.token = load_token()
     httpd = ThreadingHTTPServer((BIND, PORT), Handler)
-    print(f"listening on {BIND}:{PORT}, {len(_seen)} samples in {DATA_FILE}", flush=True)
+    print(f"listening on {BIND}:{PORT}, {total_samples()} samples "
+          f"across {len(_seen) or 0} source(s) in {DATA_DIR}", flush=True)
     httpd.serve_forever()
 
 
@@ -264,17 +319,25 @@ def summarize(key, samples, unit_ms, unit_label):
     return "\n".join(lines)
 
 
-def report():
-    samples = read_samples()
-    if not samples:
+def report(only=None):
+    sources = [safe_source(only)] if only else known_sources()
+    if not sources:
         print("No samples recorded.")
         return
-    first = datetime.fromtimestamp(samples[0]["ts"] / 1000)
-    print(f"Claude usage — {len(samples)} samples since {first.strftime('%d %b %Y %H:%M')}\n")
-    print("Session (5h)")
-    print(summarize("session", samples, HOUR_MS, "h"))
-    print("\nWeek (all models)")
-    print(summarize("weekly", samples, DAY_MS, "day"))
+    for i, source in enumerate(sources):
+        samples = read_samples(source)
+        if i:
+            print()
+        if not samples:
+            print(f"[{source}] No samples recorded.")
+            continue
+        first = datetime.fromtimestamp(samples[0]["ts"] / 1000)
+        print(f"[{source}] Claude usage — {len(samples)} samples "
+              f"since {first.strftime('%d %b %Y %H:%M')}\n")
+        print("Session (5h)")
+        print(summarize("session", samples, HOUR_MS, "h"))
+        print("\nWeek (all models)")
+        print(summarize("weekly", samples, DAY_MS, "day"))
 
 
 if __name__ == "__main__":
@@ -282,6 +345,6 @@ if __name__ == "__main__":
     if mode == "serve":
         serve()
     elif mode == "report":
-        report()
+        report(sys.argv[2] if len(sys.argv) > 2 else None)
     else:
         sys.exit(__doc__)
