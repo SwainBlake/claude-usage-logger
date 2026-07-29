@@ -65,7 +65,10 @@ else
 fi
 
 "${SYSTEMCTL[@]}" daemon-reload
-"${SYSTEMCTL[@]}" enable --now claude-usage-receiver.service
+"${SYSTEMCTL[@]}" enable claude-usage-receiver.service
+# restart, not "enable --now": --now leaves an already-running service alone, so
+# re-installing would copy the new script and keep executing the old one.
+"${SYSTEMCTL[@]}" restart claude-usage-receiver.service
 sleep 1
 "${SYSTEMCTL[@]}" --no-pager --lines=5 status claude-usage-receiver.service || true
 
