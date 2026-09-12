@@ -10,3 +10,27 @@ __pycache__/
 *.pyc
 node_modules/
 .DS_Store
+
+# Geheimnisse und Datenbestaende nie versionieren (Schutzblock 2026-09-12)
+.env
+*.env
+.env.*
+*.pem
+*.key
+*_rsa
+*_ed25519
+*.p12
+*.pfx
+*.crt
+*.ovpn
+*.kdbx
+credentials*.json
+*.sql
+*.sql.gz
+*.db
+*.sqlite
+*.sqlite3
+*.tar
+*.tar.gz
+*.tgz
+*.zip
