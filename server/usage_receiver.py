@@ -31,6 +31,7 @@ import os
 import re
 import sys
 import threading
+from zoneinfo import ZoneInfo
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -299,8 +300,10 @@ def summarize(key, samples, unit_ms, unit_label):
     lines = [f"  current     : {pct:.0f}%"]
     if reset:
         now = int(datetime.now(timezone.utc).timestamp() * 1000)
+        at = datetime.fromtimestamp(reset / 1000, timezone.utc)
+        local = at.astimezone(ZoneInfo("Europe/Berlin"))  # the host runs on UTC: show both, never a bare clock time
         lines.append(f"  resets      : {fmt_delta(reset - now)} "
-                     f"({datetime.fromtimestamp(reset / 1000).strftime('%d %b %H:%M')})")
+                     f"({at.strftime('%d %b %H:%M')} UTC / {local.strftime('%H:%M')} dt)")
     span = block[-1][0] - block[0][0]
     if span >= 20 * 60_000:
         rate = (block[-1][1] - block[0][1]) / span
