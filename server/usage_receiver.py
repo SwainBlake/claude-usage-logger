@@ -292,7 +292,7 @@ def block_of(samples, key):
     return block, reset
 
 
-def summarize(key, samples, unit_ms, unit_label):
+def summarize(key, samples, unit_ms, unit_label, window_ms):
     block, reset = block_of(samples, key)
     if not block:
         return "  no data"
@@ -305,17 +305,25 @@ def summarize(key, samples, unit_ms, unit_label):
         lines.append(f"  resets      : {fmt_delta(reset - now)} "
                      f"({at.strftime('%d %b %H:%M')} UTC / {local.strftime('%H:%M')} dt)")
     span = block[-1][0] - block[0][0]
+    now = int(datetime.now(timezone.utc).timestamp() * 1000)
+    rate, basis = None, ""
     if span >= 20 * 60_000:
         rate = (block[-1][1] - block[0][1]) / span
-        lines.append(f"  rate        : {rate * unit_ms:.1f}%/{unit_label}")
+    elif reset:
+        # Too little history: use percent / time elapsed since the window opened.
+        elapsed = now - (reset - window_ms)
+        if 60_000 <= elapsed <= window_ms:
+            rate, basis = pct / elapsed, " (since window start, early estimate)"
+    if rate is None:
+        lines.append("  rate        : not enough data")
+    else:
+        lines.append(f"  rate        : {rate * unit_ms:.1f}%/{unit_label}{basis}")
         if reset and rate > 0:
             projected = pct + rate * (reset - block[-1][0])
             if projected >= 100:
                 lines.append(f"  forecast    : limit reached in ~{fmt_delta((100 - pct) / rate)}")
             else:
                 lines.append(f"  forecast    : ~{projected:.0f}% at reset")
-    else:
-        lines.append("  rate        : not enough data (< 20 min)")
     age = int(datetime.now(timezone.utc).timestamp() * 1000) - ts
     if age > 30 * 60_000:
         lines.append(f"  ! last sample is {fmt_delta(age)} old")
@@ -338,9 +346,9 @@ def report(only=None):
         print(f"[{source}] Claude usage — {len(samples)} samples "
               f"since {first.strftime('%d %b %Y %H:%M')}\n")
         print("Session (5h)")
-        print(summarize("session", samples, HOUR_MS, "h"))
+        print(summarize("session", samples, HOUR_MS, "h", 5 * HOUR_MS))
         print("\nWeek (all models)")
-        print(summarize("weekly", samples, DAY_MS, "day"))
+        print(summarize("weekly", samples, DAY_MS, "day", 7 * DAY_MS))
 
 
 if __name__ == "__main__":

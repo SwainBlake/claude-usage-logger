@@ -48,7 +48,7 @@ Week (all models)
 ```
 
 If it says `! last sample is … old`, the numbers are stale — do not plan on them. With
-`rate: not enough data (< 20 min)` there is no basis for extrapolation, but the `current`
+`rate: not enough data` there is no basis for extrapolation, but the `current`
 value is still valid.
 
 ### Raw data

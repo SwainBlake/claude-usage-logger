@@ -14,7 +14,7 @@ class ResetFormat(unittest.TestCase):
         now_ms = int(time.time() * 1000)
         reset = int(datetime(2026, 11, 19, 7, 30, tzinfo=timezone.utc).timestamp() * 1000)  # 08:30 in Germany (CET)
         samples = [{"ts": now_ms - 60_000, "session": {"percent": 10, "resetsAt": reset}}]
-        out = ur.summarize("session", samples, 5 * 3600_000, "h")
+        out = ur.summarize("session", samples, 5 * 3600_000, "h", 5 * 3600_000)
         self.assertIn("19 Nov 07:30 UTC / 08:30 dt", out)
 
 

@@ -1,5 +1,5 @@
 import { getSamples, clearSamples, getMeta } from "./db.js";
-import { toBlocks, rateOf, forecast, hourHistogram, HOUR, DAY } from "./usage.js";
+import { toBlocks, rateOf, windowRate, forecast, hourHistogram, HOUR, DAY } from "./usage.js";
 import { initLang, applyDom, t } from "./i18n.js";
 
 const COLORS = {
@@ -147,7 +147,7 @@ function drawBars(canvas, values) {
 
 /* ------------------------------------------------------------------ Cards */
 
-function renderCard(el, entry, block, { perDay }) {
+function renderCard(el, entry, block, { perDay, windowMs }) {
   const pct = entry?.percent ?? 0;
   el.querySelector("[data-pct]").textContent = `${Math.round(pct)}%`;
   const bar = el.querySelector("[data-bar]");
@@ -158,7 +158,7 @@ function renderCard(el, entry, block, { perDay }) {
     ? t("l.resetsIn", { t: fmtDuration(entry.resetsAt - Date.now()) })
     : t("l.noWindow");
 
-  const rate = rateOf(block, 20 * 60e3);
+  const rate = rateOf(block, 20 * 60e3) ?? windowRate(pct, entry?.resetsAt, windowMs, Date.now());
   const rateEl = el.querySelector("[data-rate]");
   const unit = perDay ? DAY : HOUR;
   rateEl.textContent =
@@ -191,7 +191,7 @@ function renderHeadline(entry, block) {
 
   const note = document.getElementById("hl-note");
   note.className = "hl-note";
-  const rate = rateOf(block);
+  const rate = rateOf(block) ?? windowRate(pct, entry?.resetsAt, 5 * HOUR, Date.now());
   const f = forecast(pct, entry?.resetsAt, rate, Date.now());
   const r = rate === null ? "0.0" : (rate * HOUR).toFixed(1);
   if (!f) {
@@ -309,7 +309,7 @@ async function render() {
 
   renderHeadline(last.session, curSession);
   renderMode();
-  renderCard(document.getElementById("card-weekly"), last.weekly, curWeekly, { perDay: true });
+  renderCard(document.getElementById("card-weekly"), last.weekly, curWeekly, { perDay: true, windowMs: 7 * DAY });
 
   drawSeries(document.getElementById("chart-session"), curSession?.points ?? [], {
     xMin: curSession?.points[0]?.t,

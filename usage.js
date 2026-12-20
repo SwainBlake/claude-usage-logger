@@ -110,6 +110,18 @@ export function rateOf(block, minSpanMs = 20 * 60e3) {
 }
 
 /**
+ * Burn rate in %/ms since the window opened (percent / elapsed time). Works from
+ * the very first sample, so the forecast does not wait for 20 minutes of history.
+ * Early values are noisy; they are replaced by the block slope once it exists.
+ */
+export function windowRate(percent, resetsAt, windowMs, now, minElapsedMs = 60e3) {
+  if (!resetsAt) return null;
+  const elapsed = now - (resetsAt - windowMs);
+  if (elapsed < minElapsedMs || elapsed > windowMs + WINDOW_TOLERANCE_MS) return null;
+  return percent / elapsed;
+}
+
+/**
  * Projection for a limit window.
  * @returns {{kind:'flat'|'projected'|'limit', projected?:number, hitsInMs?:number}|null}
  */

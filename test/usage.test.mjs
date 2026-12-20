@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 // Imports must stay on one line — test/runner.html strips them line by line.
-import { normalize, toBlocks, rateOf, forecast, hourHistogram, selectPending, sameWindow, snapWindow, HOUR, DAY } from "../usage.js";
+import { normalize, toBlocks, rateOf, windowRate, forecast, hourHistogram, selectPending, sameWindow, snapWindow, HOUR, DAY } from "../usage.js";
 import { MESSAGES, LANGS, DEFAULT_LANG, RTL, t, setLangSync } from "../i18n.js";
 // drawIcon/levelColor come from ../icon.js. Those tests need a canvas and only run
 // in the browser runner (test/runner.html), not under node --test.
@@ -269,4 +269,12 @@ test("t substitutes and falls back to English", () => {
 test("the default language is English", () => {
   assert.equal(DEFAULT_LANG, "en");
   assert.ok(RTL.has("ar") && !RTL.has("en"));
+});
+
+test("windowRate: forecast from the first sample of a window", () => {
+  const reset = 5 * HOUR;
+  assert.equal(windowRate(10, reset, 5 * HOUR, 30 * 60e3) * HOUR, 20); // 10 % in 30 min
+  assert.equal(windowRate(10, reset, 5 * HOUR, 10e3), null); // too early
+  assert.equal(windowRate(10, null, 5 * HOUR, 0), null);
+  assert.equal(windowRate(10, reset, 5 * HOUR, 9 * HOUR), null); // window already over
 });
