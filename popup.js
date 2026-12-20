@@ -307,7 +307,11 @@ async function render() {
   const curWeekly = weeklyBlocks[weeklyBlocks.length - 1];
   const last = samples[samples.length - 1];
 
-  renderHeadline(last.session, curSession);
+  // Plans without a 5h window (e.g. Ultra) report no session limit: hide its widgets.
+  const hasSession = Boolean(last.session);
+  document.getElementById("headline").classList.toggle("hidden", !hasSession);
+  document.getElementById("chart-session-block").classList.toggle("hidden", !hasSession);
+  if (hasSession) renderHeadline(last.session, curSession);
   renderMode();
   renderCard(document.getElementById("card-weekly"), last.weekly, curWeekly, { perDay: true, windowMs: 7 * DAY });
 
