@@ -49,6 +49,24 @@ function prepCanvas(canvas) {
   return { ctx, w, h };
 }
 
+/** Floating tooltip: `hit(x)` maps the cursor's x (CSS px in the canvas) to text or null. */
+const tip = document.createElement("div");
+tip.id = "tip";
+tip.className = "tip hidden";
+document.body.append(tip);
+function hover(canvas, hit) {
+  canvas.onmousemove = (ev) => {
+    const r = canvas.getBoundingClientRect();
+    const text = hit(ev.clientX - r.left);
+    tip.classList.toggle("hidden", !text);
+    if (!text) return;
+    tip.textContent = text;
+    tip.style.left = `${Math.min(ev.clientX + 12, document.body.clientWidth - tip.offsetWidth - 4)}px`;
+    tip.style.top = `${ev.clientY + window.scrollY - 30}px`;
+  };
+  canvas.onmouseleave = () => tip.classList.add("hidden");
+}
+
 function drawSeries(canvas, points, { xMin, xMax, color }) {
   const { ctx, w, h } = prepCanvas(canvas);
   const pad = { l: 26, r: 8, t: 8, b: 15 };
@@ -77,11 +95,18 @@ function drawSeries(canvas, points, { xMin, xMax, color }) {
   }
 
   if (points.length === 0) {
+    canvas.onmousemove = null;
     ctx.fillStyle = COLORS.dim;
     ctx.textAlign = "center";
     ctx.fillText(t("l.noData"), w / 2, h / 2);
     return;
   }
+  hover(canvas, (x) => {
+    const tx = x0 + ((x - pad.l) / iw) * (x1 - x0);
+    if (tx < x0 || tx > points[points.length - 1].t + (x1 - x0) * 0.02) return null;
+    const p = points.reduce((a, b) => (Math.abs(b.t - tx) < Math.abs(a.t - tx) ? b : a));
+    return `${fmtTime(p.t)} · ${Math.round(p.v)}%`;
+  });
 
   ctx.beginPath();
   points.forEach((p, i) => (i ? ctx.lineTo(X(p.t), Y(p.v)) : ctx.moveTo(X(p.t), Y(p.v))));
@@ -129,6 +154,10 @@ function drawBars(canvas, values) {
   ctx.fillText(max.toFixed(0), pad.l - 5, pad.t);
   ctx.fillText("0", pad.l - 5, pad.t + ih);
 
+  hover(canvas, (x) => {
+    const i = Math.floor((x - pad.l) / bw);
+    return i >= 0 && i < values.length ? `${i}:00 · ${values[i].toFixed(1)}%` : null;
+  });
   values.forEach((v, i) => {
     const bh = (v / max) * ih;
     ctx.fillStyle = v > 0 ? COLORS.accent : COLORS.line;

@@ -15,6 +15,7 @@
 }
 
 body {
+  position: relative;
   width: 460px;
   margin: 0;
   padding: 12px 14px 10px;
@@ -68,9 +69,10 @@ h2 small {
 .headline {
   background: linear-gradient(180deg, rgba(217, 119, 87, 0.16), rgba(217, 119, 87, 0.06));
   border: 1px solid rgba(217, 119, 87, 0.45);
-  border-radius: 9px;
-  padding: 10px 12px 11px;
-  margin-bottom: 9px;
+  border-radius: 12px;
+  padding: 12px 14px 13px;
+  margin-bottom: 10px;
+  box-shadow: 0 4px 18px rgba(217, 119, 87, 0.10);
 }
 
 .hl-top {
@@ -94,7 +96,8 @@ h2 small {
 }
 
 .hl-value {
-  font-size: 30px;
+  font-size: 38px;
+  letter-spacing: -0.02em;
   font-weight: 650;
   line-height: 1.1;
   color: var(--accent);
@@ -103,9 +106,9 @@ h2 small {
 }
 
 .hl-bar {
-  height: 6px;
+  height: 8px;
   background: #34332f;
-  border-radius: 3px;
+  border-radius: 4px;
   overflow: hidden;
   margin: 8px 0 6px;
 }
@@ -165,8 +168,8 @@ h2 small {
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 9px 10px 8px;
+  border-radius: 12px;
+  padding: 11px 14px 10px;
 }
 
 .card-head {
@@ -182,15 +185,15 @@ h2 small {
 }
 
 .pct {
-  font-size: 19px;
+  font-size: 24px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .bar {
-  height: 5px;
+  height: 7px;
   background: #34332f;
-  border-radius: 3px;
+  border-radius: 4px;
   overflow: hidden;
   margin: 7px 0 6px;
 }
@@ -235,7 +238,21 @@ canvas {
   display: block;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 12px;
+  cursor: crosshair;
+}
+
+.tip {
+  position: absolute;
+  z-index: 10;
+  pointer-events: none;
+  background: #000d;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 table {
