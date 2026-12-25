@@ -348,7 +348,7 @@ def report(only=None):
         print("Session (5h)")
         if samples[-1].get("weekly") and not samples[-1].get("session"):
             # The plan has no 5-hour limit (e.g. Ultra): only the weekly limit applies.
-            print("  none        : no 5-hour limit, only the weekly limit applies")
+            print("  plan        : Ultra (no 5-hour limit): only the weekly limit applies")
         else:
             print(summarize("session", samples, HOUR_MS, "h", 5 * HOUR_MS))
         print("\nWeek (all models)")

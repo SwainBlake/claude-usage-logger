@@ -197,7 +197,7 @@ def main():
         out = subprocess.run([sys.executable, SCRIPT, "report", "ultra"], env=env,
                              capture_output=True, text=True).stdout
         check("without a 5-hour limit only the week counts",
-              "no 5-hour limit" in out and "current     : 7%" in out, out[:300])
+              "plan        : Ultra" in out and "current     : 7%" in out, out[:300])
     finally:
         proc.terminate()
         try:
