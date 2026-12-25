@@ -353,6 +353,12 @@ def report(only=None):
             print(summarize("session", samples, HOUR_MS, "h", 5 * HOUR_MS))
         print("\nWeek (all models)")
         print(summarize("weekly", samples, DAY_MS, "day", 7 * DAY_MS))
+        # Per-model weekly limits (e.g. Fable) count separately and are not raised by promotions.
+        for model in [x.get("model") for x in samples[-1].get("scoped") or []]:
+            series = [{"ts": s["ts"], "limit": next((x for x in s.get("scoped") or [] if x.get("model") == model), None)}
+                      for s in samples]
+            print(f"\nWeek ({model})")
+            print(summarize("limit", series, DAY_MS, "day", 7 * DAY_MS))
 
 
 if __name__ == "__main__":
