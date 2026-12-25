@@ -189,6 +189,15 @@ def main():
         check("report covers every source",
               "[laptop-a]" in out and "[laptop-b]" in out and "[default]" in out, out[:400])
         check("report shows current values", "current" in out, out[:200])
+
+        weekly_only = sample(base_ts + 9 * 300_000, 0, 7, source="ultra")
+        weekly_only["session"] = None
+        code, body = request(base + "/ingest", "POST", [weekly_only], token=token)
+        check("a sample without a 5-hour limit is accepted", body["accepted"] == 1, body)
+        out = subprocess.run([sys.executable, SCRIPT, "report", "ultra"], env=env,
+                             capture_output=True, text=True).stdout
+        check("without a 5-hour limit only the week counts",
+              "no 5-hour limit" in out and "current     : 7%" in out, out[:300])
     finally:
         proc.terminate()
         try:
